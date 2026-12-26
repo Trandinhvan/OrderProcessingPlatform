@@ -1,0 +1,68 @@
+name: order-processing-platform
+
+services:
+  order-db:
+    image: postgres:16-alpine
+    container_name: order-postgres
+    environment:
+      POSTGRES_DB: orderdb
+      POSTGRES_USER: orderuser
+      POSTGRES_PASSWORD: orderpassword
+    ports:
+      - "5433:5432"
+    volumes:
+      - order-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U orderuser -d orderdb"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  order-api:
+    build:
+      context: ..
+      dockerfile: src/OrderService/OrderService.Api/Dockerfile
+    container_name: order-api
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__OrderDatabase: Host=order-db;Port=5432;Database=orderdb;Username=orderuser;Password=orderpassword
+    ports:
+      - "8081:8080"
+    depends_on:
+      order-db:
+        condition: service_healthy
+
+  inventory-db:
+    image: postgres:16-alpine
+    container_name: inventory-postgres
+    environment:
+      POSTGRES_DB: inventorydb
+      POSTGRES_USER: inventoryuser
+      POSTGRES_PASSWORD: inventorypassword
+    ports:
+      - "5434:5432"
+    volumes:
+      - inventory-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U inventoryuser -d inventorydb"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  inventory-api:
+    build:
+      context: ..
+      dockerfile: src/InventoryService/InventoryService.Api/Dockerfile
+    container_name: inventory-api
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__InventoryDatabase: Host=inventory-db;Port=5432;Database=inventorydb;Username=inventoryuser;Password=inventorypassword
+    ports:
+      - "8082:8080"
+    depends_on:
+      inventory-db:
+        condition: service_healthy
+
+volumes:
+  order-postgres-data:
+  inventory-postgres-data:
